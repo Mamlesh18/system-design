@@ -1,0 +1,40 @@
+_format_version: "3.0"
+
+# one route per endpoint, each with its own limit (per client ip)
+# counters live in redis db 1 so the limit holds across every kong + app replica
+
+services:
+  - name: shortener
+    url: http://app:8000
+    routes:
+      - name: redirect
+        methods: [GET]
+        paths: ["/"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config: { second: 50, limit_by: ip, policy: redis, redis: { host: redis, port: 6379, database: 1 } }
+
+      - name: create
+        methods: [POST]
+        paths: ["/v1/urls"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config: { second: 5, minute: 100, limit_by: ip, policy: redis, redis: { host: redis, port: 6379, database: 1 } }
+
+      - name: details
+        methods: [GET]
+        paths: ["/v1/urls"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config: { second: 20, limit_by: ip, policy: redis, redis: { host: redis, port: 6379, database: 1 } }
+
+      - name: delete
+        methods: [DELETE]
+        paths: ["/v1/urls"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config: { second: 5, limit_by: ip, policy: redis, redis: { host: redis, port: 6379, database: 1 } }
