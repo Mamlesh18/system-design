@@ -1,0 +1,50 @@
+services:
+  gateway:
+    image: kong:3.9
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+    volumes:
+      - ./kong.yml:/kong/kong.yml:ro
+    ports:
+      - "8000:8000"
+    depends_on: [app]
+
+  app:
+    build: .
+    deploy:
+      replicas: 3 # scale out: docker compose -f dockercompose.yml up --scale app=N
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/urls
+      REDIS_URL: redis://redis:6379/0
+      ZK_HOSTS: zookeeper:2181
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      zookeeper:
+        condition: service_started
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: urls
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: pg_isready -U postgres
+      interval: 2s
+      retries: 15
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  zookeeper:
+    image: zookeeper:3.9
+    ports:
+      - "2181:2181"
