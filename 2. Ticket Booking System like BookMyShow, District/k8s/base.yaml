@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tickets
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tickets
+  namespace: tickets
+data:
+  REDIS_URL: redis://redis:6379/0
+---
+# "redis" inside the cluster points at ElastiCache, so kong.yml and REDIS_URL stay the same as docker compose
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: tickets
+spec:
+  type: ExternalName
+  externalName: REPLACE_ME.cache.amazonaws.com # elasticache primary endpoint

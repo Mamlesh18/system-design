@@ -1,0 +1,53 @@
+# kong.yml is loaded as a configmap:
+# kubectl -n tickets create configmap kong --from-file=kong.yml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kong
+  namespace: tickets
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: kong }
+  template:
+    metadata:
+      labels: { app: kong }
+    spec:
+      containers:
+        - name: kong
+          image: kong:3.9
+          env:
+            - { name: KONG_DATABASE, value: "off" }
+            - { name: KONG_DECLARATIVE_CONFIG, value: /kong/kong.yml }
+            - { name: KONG_PROXY_LISTEN, value: 0.0.0.0:8000 }
+          ports:
+            - containerPort: 8000
+          volumeMounts:
+            - { name: config, mountPath: /kong }
+          readinessProbe:
+            tcpSocket: { port: 8000 }
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: config
+          configMap: { name: kong }
+---
+# public entry point -> AWS NLB (needs the aws load balancer controller on the cluster)
+apiVersion: v1
+kind: Service
+metadata:
+  name: kong
+  namespace: tickets
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: external
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+    # keep the real client ip, otherwise kong rate limits everyone as the NLB's ip
+    service.beta.kubernetes.io/aws-load-balancer-target-group-attributes: preserve_client_ip.enabled=true
+spec:
+  type: LoadBalancer
+  selector: { app: kong }
+  ports:
+    - port: 80
+      targetPort: 8000
