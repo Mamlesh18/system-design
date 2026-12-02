@@ -1,0 +1,51 @@
+x-service: &service
+  environment:
+    DATABASE_URL: postgres://postgres:postgres@postgres:5432/tickets
+    REDIS_URL: redis://redis:6379/0
+  deploy:
+    replicas: 2
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+
+services:
+  gateway:
+    image: kong:3.9
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+    volumes:
+      - ./kong.yml:/kong/kong.yml:ro
+    ports:
+      - "8000:8000"
+    depends_on: [events, booking]
+
+  events:
+    <<: *service
+    build: { context: ., args: { SERVICE: events } }
+
+  booking:
+    <<: *service
+    build: { context: ., args: { SERVICE: booking } }
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tickets
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: pg_isready -U postgres
+      interval: 2s
+      retries: 15
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
