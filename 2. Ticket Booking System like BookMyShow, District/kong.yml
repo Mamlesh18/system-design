@@ -1,0 +1,26 @@
+_format_version: "3.0"
+
+# per ip limits, counters in redis db 1 so they hold across every replica
+
+services:
+  - name: events
+    url: http://events:8080
+    routes:
+      - name: events
+        methods: [GET]
+        paths: ["/v1/events"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config: { second: 50, limit_by: ip, policy: redis, redis: { host: redis, port: 6379, database: 1 } }
+
+  - name: booking
+    url: http://booking:8080
+    routes:
+      - name: booking
+        methods: [POST]
+        paths: ["/v1/bookings"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config: { second: 5, limit_by: ip, policy: redis, redis: { host: redis, port: 6379, database: 1 } }
