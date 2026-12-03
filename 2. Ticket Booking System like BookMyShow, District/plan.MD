@@ -28,9 +28,9 @@ no separate ticket table, a confirmed booking is the ticket
 
 HLD
 Client -> Load Balancer -> API Gateway (Kong) -> Backend Microservice (Search, Events, Booking) -> Postgres + Redis
-local -> Kong is the load balancer too, spreads across service replicas
-AWS   -> NLB in front of Kong pods, k8s services spread across pods
-no nginx -> NLB + Kong already do its job, one more hop for nothing
+local -> nginx (port 8080) -> Kong -> Kong spreads across service replicas
+AWS   -> NLB in front of Kong pods, k8s services spread across pods, no nginx needed there
+nginx passes X-Forwarded-For, Kong trusts it -> per ip rate limit sees the real client
 
 Booking flow (no double booking):
 POST /bookings -> redis SET hold:{event}:{seat} booking_id NX EX 600 for all seats in one lua script -> all or nothing
@@ -92,5 +92,5 @@ services/booking/main.go   hold + confirm
 services/search/main.go    step 3
 schema.sql                 tables + seed data
 Dockerfile                 one file, builds any service
-kong.yml, dockercompose.yml
+kong.yml, nginx.conf, dockercompose.yml
 k8s/                       base (namespace, config, redis), events, booking, kong

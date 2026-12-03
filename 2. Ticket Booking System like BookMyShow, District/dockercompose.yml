@@ -11,16 +11,25 @@ x-service: &service
       condition: service_started
 
 services:
+  nginx:
+    image: nginx:1.27
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"
+    depends_on: [gateway]
+
   gateway:
     image: kong:3.9
     environment:
       KONG_DATABASE: "off"
       KONG_DECLARATIVE_CONFIG: /kong/kong.yml
       KONG_PROXY_LISTEN: 0.0.0.0:8000
+      # trust nginx's X-Forwarded-For so rate limits see the real client ip
+      KONG_TRUSTED_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      KONG_REAL_IP_HEADER: X-Forwarded-For
     volumes:
       - ./kong.yml:/kong/kong.yml:ro
-    ports:
-      - "8000:8000"
     depends_on: [events, booking]
 
   events:
