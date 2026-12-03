@@ -27,7 +27,10 @@ booked_seats -> event_id, seat_id, booking_id                    (pk event_id + 
 no separate ticket table, a confirmed booking is the ticket
 
 HLD
-Client -> API Gateway (Kong) -> Backend Microservice (Search, Events, Booking) -> Postgres + Redis
+Client -> Load Balancer -> API Gateway (Kong) -> Backend Microservice (Search, Events, Booking) -> Postgres + Redis
+local -> Kong is the load balancer too, spreads across service replicas
+AWS   -> NLB in front of Kong pods, k8s services spread across pods
+no nginx -> NLB + Kong already do its job, one more hop for nothing
 
 Booking flow (no double booking):
 POST /bookings -> redis SET hold:{event}:{seat} booking_id NX EX 600 for all seats in one lua script -> all or nothing
