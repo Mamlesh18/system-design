@@ -10,6 +10,9 @@ metadata:
   namespace: tickets
 data:
   REDIS_URL: redis://redis:6379/0
+  CASSANDRA_HOSTS: REPLACE_ME # amazon keyspaces: cassandra.REGION.amazonaws.com (needs tls on 9142 + auth)
+  KAFKA_BROKERS: REPLACE_ME # amazon MSK bootstrap brokers, comma separated
+  ELASTIC_URL: REPLACE_ME # amazon opensearch domain url
 ---
 # "redis" inside the cluster points at ElastiCache, so kong.yml and REDIS_URL stay the same as docker compose
 apiVersion: v1
