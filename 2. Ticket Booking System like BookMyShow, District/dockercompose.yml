@@ -1,14 +1,20 @@
+# needs ~4GB RAM for docker (cassandra + elastic search + kafka)
+
 x-service: &service
   environment:
     DATABASE_URL: postgres://postgres:postgres@postgres:5432/tickets
     REDIS_URL: redis://redis:6379/0
+    CASSANDRA_HOSTS: cassandra
+    KAFKA_BROKERS: kafka:9092
+    ELASTIC_URL: http://elasticsearch:9200
   deploy:
     replicas: 2
   depends_on:
-    postgres:
-      condition: service_healthy
-    redis:
-      condition: service_started
+    postgres: { condition: service_healthy }
+    cassandra: { condition: service_healthy }
+    elasticsearch: { condition: service_healthy }
+    redis: { condition: service_started }
+    kafka: { condition: service_started }
 
 services:
   nginx:
@@ -30,7 +36,7 @@ services:
       KONG_REAL_IP_HEADER: X-Forwarded-For
     volumes:
       - ./kong.yml:/kong/kong.yml:ro
-    depends_on: [events, booking]
+    depends_on: [events, booking, search]
 
   events:
     <<: *service
@@ -39,6 +45,10 @@ services:
   booking:
     <<: *service
     build: { context: ., args: { SERVICE: booking } }
+
+  search:
+    <<: *service
+    build: { context: ., args: { SERVICE: search } }
 
   postgres:
     image: postgres:17
@@ -58,3 +68,43 @@ services:
     image: redis:7
     ports:
       - "6379:6379"
+
+  cassandra:
+    image: cassandra:5
+    environment:
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    ports:
+      - "9042:9042"
+    healthcheck:
+      test: cqlsh -e "describe keyspaces"
+      interval: 10s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.9.0 # kraft mode, no zookeeper needed
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_NUM_PARTITIONS: 3
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    healthcheck:
+      test: curl -fs http://localhost:9200/_cluster/health || exit 1
+      interval: 5s
+      retries: 30
